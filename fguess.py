@@ -605,15 +605,14 @@ def main():
     # Display unique results
     seen = set()
     for type_name, format_spec in results:
-        if (type_name, format_spec) not in seen:
-            seen.add((type_name, format_spec))
+        seen.add((type_name, format_spec))
 
-            # Get test value and validate
-            test_value = get_test_value(input_str, type_name)
+        # Get test value and validate
+        test_value = get_test_value(input_str, type_name)
 
-            print(f"{type_name:8} → {format_spec}")
-            print(f"           (e.g., variable = {repr(test_value)})")
-            print()
+        print(f"{type_name:8} → {format_spec}")
+        print(f"           (e.g., variable = {repr(test_value)})")
+        print()
 
 
 if __name__ == "__main__":
