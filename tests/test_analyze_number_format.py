@@ -297,6 +297,10 @@ class TestEdgeCasesAndValidation:
         formats = analyze_number_format("")
         assert not formats, "No format specifications"
 
+    def test_trailing_decimal_place(self):
+        formats = analyze_number_format("5.")
+        assert ('float', 'f"{variable:.0f}"') not in formats
+
     def test_no_duplicate_formats(self):
         """Ensure no duplicate format specifications are returned."""
         formats = analyze_number_format("1234.56")

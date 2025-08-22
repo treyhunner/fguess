@@ -314,7 +314,8 @@ def parse_number_to_spec(s, prefix='', suffix='', align='', fill='', width=0):
         sign = '+' if has_sign else ''
 
         # Handle trailing decimal point with no digits after it
-        if '.' in clean and decimals == 0:
+        has_trailing_decimal = '.' in clean and decimals == 0
+        if has_trailing_decimal:
             # Strip trailing decimal point for integer conversion
             clean_for_int = clean.rstrip('.')
             value = int(clean_for_int) if clean_for_int else 0
@@ -341,25 +342,27 @@ def parse_number_to_spec(s, prefix='', suffix='', align='', fill='', width=0):
             )
             results.append(spec)
 
-        # Float format
-        spec = FormatSpec(
-            align=align,
-            fill=fill,
-            width=width,
-            comma=has_comma,
-            underscore=has_underscore,
-            decimals=decimals,
-            type_char='f',
-            sign=sign,
-            prefix=prefix,
-            suffix=suffix,
-            value_type='float',
-            test_value=abs(float_value)
-        )
-        if not decimals and (has_comma or has_underscore):
-            results.insert(0, spec)
-        else:
-            results.append(spec)
+        # Float format - but skip if it's a trailing decimal point case
+        # because f"{5:.0f}" produces "5" not "5."
+        if not has_trailing_decimal:
+            spec = FormatSpec(
+                align=align,
+                fill=fill,
+                width=width,
+                comma=has_comma,
+                underscore=has_underscore,
+                decimals=decimals,
+                type_char='f',
+                sign=sign,
+                prefix=prefix,
+                suffix=suffix,
+                value_type='float',
+                test_value=abs(float_value)
+            )
+            if not decimals and (has_comma or has_underscore):
+                results.insert(0, spec)
+            else:
+                results.append(spec)
         return results
 
     return []
