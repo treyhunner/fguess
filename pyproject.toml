@@ -55,6 +55,7 @@ cov-html = "coverage html"
 cov = [
   "test-cov",
   "cov-report",
+  "cov-html",
 ]
 
 [tool.hatch.envs.lint]

@@ -1,3 +1,4 @@
+import pytest
 from fguess import get_test_value
 
 
@@ -5,52 +6,32 @@ class TestGetTestValue:
     """Test the get_test_value function."""
 
     # ===== String Type Tests =====
-    def test_get_test_value_str_simple(self):
-        assert get_test_value("123", "str") == "123"
-
-    def test_get_test_value_str_with_prefix(self):
-        assert get_test_value("$123", "str") == "123"
-
-    def test_get_test_value_str_with_suffix(self):
-        assert get_test_value("123km", "str") == "123"
-
-    def test_get_test_value_str_padded(self):
-        assert get_test_value("  123  ", "str") == "123"
-
-    def test_get_test_value_str_non_numeric(self):
-        assert get_test_value("hello", "str") == "hello"
+    @pytest.mark.parametrize("input_str,expected", [
+        ("123", "123"),
+        ("$123", "123"),
+        ("123km", "123"),
+        ("  123  ", "123"),
+        ("hello", "hello"),
+    ])
+    def test_get_test_value_str(self, input_str, expected):
+        assert get_test_value(input_str, "str") == expected
 
     # ===== Integer Type Tests =====
-    def test_get_test_value_int_simple(self):
-        assert get_test_value("123", "int") == 123
-
-    def test_get_test_value_int_negative(self):
-        assert get_test_value("-123", "int") == -123
-
-    def test_get_test_value_int_with_prefix(self):
-        assert get_test_value("$123", "int") == 123
-
-    def test_get_test_value_int_comma(self):
-        assert get_test_value("1,234", "int") == 1234
-
-    def test_get_test_value_int_underscore(self):
-        assert get_test_value("1_234", "int") == 1234
-
-    def test_get_test_value_int_large_underscore(self):
-        assert get_test_value("1_000_000", "int") == 1000000
-
-    def test_get_test_value_int_underscore_with_prefix(self):
-        assert get_test_value("$1_234", "int") == 1234
-
-    def test_get_test_value_int_hex(self):
-        assert get_test_value("0xff", "int") == 255
-
-    def test_get_test_value_int_unprefixed_hex(self):
-        assert get_test_value("ff", "int") == 255
-        assert get_test_value("FF", "int") == 255
-
-    def test_get_test_value_int_zero_padded(self):
-        assert get_test_value("0034", "int") == 34
+    @pytest.mark.parametrize("input_str,expected", [
+        ("123", 123),
+        ("-123", -123),
+        ("$123", 123),
+        ("1,234", 1234),
+        ("1_234", 1234),
+        ("1_000_000", 1000000),
+        ("$1_234", 1234),
+        ("0xff", 255),
+        ("ff", 255),
+        ("FF", 255),
+        ("0034", 34),
+    ])
+    def test_get_test_value_int(self, input_str, expected):
+        assert get_test_value(input_str, "int") == expected
 
     def test_get_test_value_int_padded(self):
         assert get_test_value("  123  ", "int") == 123
