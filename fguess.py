@@ -154,12 +154,8 @@ def split_numeric_literals(s):
     # Check for unprefixed hex (must contain a-f or A-F)
     if match := FULL_UNPREFIXED_HEX_RE.fullmatch(s):
         prefix, num, suffix = match.groups()
-        # Check if prefix/suffix look like padding
-        left_pad = is_padding(prefix)
-        right_pad = is_padding(suffix)
-        # If padding on both sides or neither side, treat whole thing as hex
-        if not ((left_pad and not right_pad) or (right_pad and not left_pad)):
-            return NumberParts(prefix, num, suffix)
+        # Always treat as unprefixed hex since the pattern doesn't capture padding
+        return NumberParts(prefix, num, suffix)
 
     # Check for numbers with separators (thousands or underscore) and regular numbers
     for regex in [FULL_THOUSANDS_RE, FULL_UNDERSCORE_RE, FULL_NUMBER_RE]:
@@ -486,15 +482,14 @@ def analyze_number_format(s):
         if left_pad or right_pad:
             numeric_results = parse_number_to_spec(core, align=align, fill=fill_char, width=width)
 
-            # Add string format if there's alignment or non-space fill
-            if align or fill_char != ' ':
-                spec = FormatSpec(
-                    align=align,
-                    fill=fill_char,
-                    width=width,
-                    value_type='str'
-                )
-                numeric_results.append(spec)
+            # Add string format (always add when we have padding)
+            spec = FormatSpec(
+                align=align,
+                fill=fill_char,
+                width=width,
+                value_type='str'
+            )
+            numeric_results.append(spec)
         else:
             numeric_results = parse_number_to_spec(core, align=align, fill=fill_char, width=width)
 
@@ -573,9 +568,7 @@ def get_test_value(input_str, type_name):
         # Parse as float
         clean = input_str.replace(',', '').replace('_', '').removeprefix('+')
         if PERCENT_RE.fullmatch(input_str):
-            clean = clean.removesuffix('%')
-            if clean and NUMBER_RE.fullmatch(clean):
-                return float(clean) / 100
+            return float(clean.removesuffix('%')) / 100
 
         if clean and NUMBER_RE.fullmatch(clean):
             return float(clean)
