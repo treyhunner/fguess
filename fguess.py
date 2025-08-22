@@ -3,13 +3,13 @@
 f-string format specification finder - reverse engineer format specs from output examples
 Now includes datetime format detection!
 """
-from dataclasses import dataclass, field
 import re
 import sys
-from typing import Optional
+from dataclasses import dataclass
 from datetime import datetime
-import strptime
+from typing import Optional
 
+import strptime
 
 __version__ = "0.0.1"
 
@@ -393,8 +393,7 @@ def split_datetime_literals(s):
             prefix, datetime_part, suffix = match.groups()
             # Try to detect datetime format on the extracted part
             datetime_format = detect_datetime_format(datetime_part.strip())
-            if datetime_format:
-                return prefix, datetime_part.strip(), suffix, datetime_format
+            return prefix, datetime_part.strip(), suffix, datetime_format
 
     return None, s, None, None
 
@@ -611,7 +610,7 @@ def main():
         test_value = get_test_value(input_str, type_name)
 
         print(f"{type_name:8} → {format_spec}")
-        print(f"           (e.g., variable = {repr(test_value)})")
+        print(f"           (e.g., variable = {test_value!r})")
         print()
 
 

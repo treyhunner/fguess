@@ -1,4 +1,5 @@
 import pytest
+
 from fguess import analyze_number_format
 
 
@@ -48,15 +49,15 @@ class TestAlignmentAndPadding:
     def test_padding_edge_cases(self, input_str, should_have_center, should_have_literal):
         """Test that padding is correctly classified as center alignment vs literals."""
         formats = analyze_number_format(input_str)
-        
+
         has_center = any('^' in f for t, f in formats)
         assert has_center == should_have_center, f"Center alignment detection failed for '{input_str}'"
-        
+
         if should_have_literal:
             # Check that it's treated as literals (contains the actual padding)
             expected_literal = input_str.replace(input_str.strip(), '{variable}')
             assert any(expected_literal in f for t, f in formats), f"Should treat '{input_str}' as literals"
-        
+
     def test_very_unequal_padding_right_align(self):
         """Right-only padding should be left alignment."""
         formats = analyze_number_format("42      ")  # 0 left, 6 right
@@ -91,7 +92,7 @@ class TestNumericFormats:
         formats = analyze_number_format(input_str)
         for expected_format in expected_formats:
             assert expected_format in formats
-    
+
     def test_comma_with_width(self):
         # When there's a width, 'd' should be kept
         formats = analyze_number_format("     1,234")
@@ -111,7 +112,7 @@ class TestNumericFormats:
         formats = analyze_number_format(input_str)
         for expected_format in expected_formats:
             assert expected_format in formats
-    
+
     def test_underscore_with_width(self):
         # When there's a width, 'd' should be kept
         formats = analyze_number_format("     1_234")
@@ -313,7 +314,7 @@ class TestEdgeCasesAndValidation:
     def test_no_string_format_with_percent(self):
         """String format should always be present when there are literals."""
         formats = analyze_number_format("100%")
-        assert all(t != 'str' for t, _ in formats), f"string format found for 100%"
+        assert all(t != 'str' for t, _ in formats), "string format found for 100%"
 
     def test_string_format_always_present_with_literals(self):
         """String format should always be present when there are literals."""
@@ -338,7 +339,7 @@ class TestDatetimeFormats:
         # Should prioritize datetime over numeric due to datetime structure
         datetime_formats = [f for t, f in formats if t == 'datetime']
         assert len(datetime_formats) > 0
-    
+
     def test_month_day_year_format_with_comma(self):
         formats = analyze_number_format("Jan 24, 2030")
         # Note: the comma might not be in the specific formats, but similar patterns should be

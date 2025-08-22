@@ -41,6 +41,12 @@ hatch run cov-html
 open htmlcov/index.html
 ```
 
+To run the auto-formatter:
+
+```console
+hatch fmt
+```
+
 
 ## License
 
