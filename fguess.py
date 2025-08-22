@@ -418,10 +418,7 @@ def analyze_number_format(s):
 
     if datetime_format:
         # Determine test value for datetime
-        try:
-            test_dt = datetime.strptime(datetime_part, datetime_format)
-        except ValueError:
-            test_dt = datetime(2030, 1, 24, 5, 45, 13)  # Default test datetime
+        test_dt = datetime.strptime(datetime_part, datetime_format)
 
         spec = FormatSpec(
             value_type='datetime',
@@ -537,18 +534,12 @@ def get_test_value(input_str, type_name):
         # Try to parse the original datetime
         datetime_format = detect_datetime_format(input_str)
         if datetime_format:
-            try:
-                return datetime.strptime(input_str, datetime_format)
-            except ValueError:
-                pass
+            return datetime.strptime(input_str, datetime_format)
 
         # If full string parsing failed, try to extract datetime part from literals
         prefix, datetime_part, suffix, datetime_format = split_datetime_literals(input_str)
         if datetime_format:
-            try:
-                return datetime.strptime(datetime_part, datetime_format)
-            except ValueError:
-                pass
+            return datetime.strptime(datetime_part, datetime_format)
 
         # Return default datetime if parsing fails
         return datetime(2030, 1, 24, 5, 45, 13)
