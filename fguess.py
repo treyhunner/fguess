@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
 """
-f-string format specification finder - reverse engineer format specs from output examples
-Now includes datetime format detection!
+Usage:
+$ fguess "1,234.50"
+float    → f"{variable:,.2f}"
+           (e.g., variable = 1234.5)
+
+Reverse engineer the f-string format specification that would produce a
+given example of formatted output. Numbers, padded strings, and datetimes
+are all recognized.
+
+Run fguess with no arguments to analyze one string after another.
 """
 
 import re
@@ -11,6 +19,9 @@ from datetime import datetime
 from typing import Optional
 
 import strptime
+
+NO_FORMAT = "\033[0m"
+F_BOLD = "\033[1m"
 
 HEX_RE = re.compile(r"0[xX][0-9a-fA-F]+")
 UNPREFIXED_HEX_RE = re.compile(r"[0-9]*[a-fA-F]+[0-9]*")
@@ -579,16 +590,16 @@ def get_test_value(input_str, type_name):
         return 0.0
 
 
-def main():
-    """Main entry point for the CLI tool."""
-    if len(sys.argv) > 1:
-        input_str = sys.argv[1]
-    else:
-        print("Enter a formatted string (or 'quit' to exit):")
-        input_str = input()
-        if input_str.lower() == "quit":
-            return
+def prompt_for_string():
+    """Ask for an example of formatted output and return it."""
+    print(
+        f"{F_BOLD}Paste an example of formatted output (or 'quit' to exit).{NO_FORMAT}"
+    )
+    return input(f"{F_BOLD}> {NO_FORMAT}")
 
+
+def report(input_str):
+    """Print every format spec found for the given string, if any."""
     print(f"\nInput: '{input_str}'")
     print("-" * 40)
 
@@ -596,24 +607,52 @@ def main():
 
     if not results:
         print("No format specifications found")
-        return
+        return False
 
-    # Display unique results
     seen = set()
     for type_name, format_spec in results:
+        if (type_name, format_spec) in seen:
+            continue
         seen.add((type_name, format_spec))
 
-        # Get test value and validate
         test_value = get_test_value(input_str, type_name)
 
         print(f"{type_name:8} → {format_spec}")
         print(f"           (e.g., variable = {test_value!r})")
         print()
 
+    return True
+
+
+def main():
+    """Main entry point for the CLI tool."""
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print(__doc__.strip())
+        return
+
+    args = sys.argv[1:]
+    if len(args) > 1:
+        sys.exit(
+            "Only one string can be analyzed at a time. "
+            "Quote the string if it contains spaces."
+        )
+
+    if args:
+        if not report(args[0]):
+            sys.exit(1)
+        return
+
+    while True:
+        try:
+            input_str = prompt_for_string()
+        except EOFError:
+            print()
+            return
+        if input_str.lower() == "quit":
+            return
+        report(input_str)
+        print("\n" + "=" * 40)
+
 
 if __name__ == "__main__":
-    while True:
-        main()
-        if len(sys.argv) > 1:
-            break
-        print("\n" + "=" * 40)
+    main()
