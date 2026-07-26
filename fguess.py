@@ -11,9 +11,6 @@ from typing import Optional
 
 import strptime
 
-__version__ = "0.0.1"
-
-
 HEX_RE = re.compile(r'0[xX][0-9a-fA-F]+')
 UNPREFIXED_HEX_RE = re.compile(r'[0-9]*[a-fA-F]+[0-9]*')
 PERCENT_RE = re.compile(r'[+-]?\d+\.?\d*%')
@@ -412,9 +409,6 @@ def analyze_number_format(s):
             datetime_suffix = suffix or ''
 
     if datetime_format:
-        # Determine test value for datetime
-        test_dt = datetime.strptime(datetime_part, datetime_format)
-
         spec = FormatSpec(
             value_type='datetime',
             datetime_format=datetime_format,
@@ -423,15 +417,9 @@ def analyze_number_format(s):
             test_value=0,  # Not used for datetime
         )
 
-        # Check if this is a single numeric component
+        # Single numeric components (like %d) are ranked lower than multi-part formats
         is_single_numeric = is_single_numeric_datetime_format(datetime_format)
-
-        if is_single_numeric:
-            # Single numeric datetime formats get lower priority
-            datetime_results = [spec.as_tuple()]
-        else:
-            # Multi-part datetime formats get higher priority
-            datetime_results = [spec.as_tuple()]
+        datetime_results = [spec.as_tuple()]
     else:
         datetime_results = []
         is_single_numeric = False
