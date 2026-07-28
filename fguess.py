@@ -1,8 +1,17 @@
 #!/usr/bin/env python3
 """
-f-string format specification finder - reverse engineer format specs from output examples
-Now includes datetime format detection!
+Usage:
+$ fguess "1,234.50"
+float    → f"{variable:,.2f}"
+           (e.g., variable = 1234.5)
+
+Reverse engineer the f-string format specification that would produce a
+given example of formatted output. Numbers, padded strings, and datetimes
+are all recognized.
+
+Run fguess with no arguments to analyze one string after another.
 """
+
 import re
 import sys
 from dataclasses import dataclass
@@ -11,25 +20,24 @@ from typing import Optional
 
 import strptime
 
-__version__ = "0.0.1"
+NO_FORMAT = "\033[0m"
+F_BOLD = "\033[1m"
 
+HEX_RE = re.compile(r"0[xX][0-9a-fA-F]+")
+UNPREFIXED_HEX_RE = re.compile(r"[0-9]*[a-fA-F]+[0-9]*")
+PERCENT_RE = re.compile(r"[+-]?\d+\.?\d*%")
+ZERO_PADDED_RE = re.compile(r"0+\d+\.?\d*")
+THOUSANDS_RE = re.compile(r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?")
+UNDERSCORE_RE = re.compile(r"[+-]?\d{1,3}(?:_\d{3})+(?:\.\d+)?")
+NUMBER_RE = re.compile(r"[+-]?\d+\.?\d*")
 
-HEX_RE = re.compile(r'0[xX][0-9a-fA-F]+')
-UNPREFIXED_HEX_RE = re.compile(r'[0-9]*[a-fA-F]+[0-9]*')
-PERCENT_RE = re.compile(r'[+-]?\d+\.?\d*%')
-ZERO_PADDED_RE = re.compile(r'0+\d+\.?\d*')
-THOUSANDS_RE = re.compile(r'[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?')
-UNDERSCORE_RE = re.compile(r'[+-]?\d{1,3}(?:_\d{3})+(?:\.\d+)?')
-NUMBER_RE = re.compile(r'[+-]?\d+\.?\d*')
-
-FULL_HEX_RE = re.compile(rf'(.*?)({HEX_RE.pattern})(.*)')
-FULL_UNPREFIXED_HEX_RE = re.compile(rf'()({UNPREFIXED_HEX_RE.pattern})()')
-FULL_PERCENT_RE = re.compile(rf'(.*?)({PERCENT_RE.pattern})(.*)')
-FULL_THOUSANDS_RE = re.compile(rf'(.*?)({THOUSANDS_RE.pattern})(.*)')
-FULL_UNDERSCORE_RE = re.compile(rf'(.*?)({UNDERSCORE_RE.pattern})(.*)')
-FULL_NUMBER_RE = re.compile(rf'(.*?)({NUMBER_RE.pattern})(.*)')
-PAD_CHARS = ' _*'
-
+FULL_HEX_RE = re.compile(rf"(.*?)({HEX_RE.pattern})(.*)")
+FULL_UNPREFIXED_HEX_RE = re.compile(rf"()({UNPREFIXED_HEX_RE.pattern})()")
+FULL_PERCENT_RE = re.compile(rf"(.*?)({PERCENT_RE.pattern})(.*)")
+FULL_THOUSANDS_RE = re.compile(rf"(.*?)({THOUSANDS_RE.pattern})(.*)")
+FULL_UNDERSCORE_RE = re.compile(rf"(.*?)({UNDERSCORE_RE.pattern})(.*)")
+FULL_NUMBER_RE = re.compile(rf"(.*?)({NUMBER_RE.pattern})(.*)")
+PAD_CHARS = " _*"
 
 
 @dataclass
@@ -45,25 +53,26 @@ class NumberParts:
 @dataclass
 class FormatSpec:
     """Represents the components needed to build a format specification."""
-    align: str = ''
-    fill: str = ''
+
+    align: str = ""
+    fill: str = ""
     width: int = 0
     comma: bool = False
     underscore: bool = False
     decimals: Optional[int] = None
-    type_char: str = ''
-    sign: str = ''
-    prefix: str = ''
-    suffix: str = ''
+    type_char: str = ""
+    sign: str = ""
+    prefix: str = ""
+    suffix: str = ""
 
     # Metadata for generating variations
-    value_type: str = 'str'  # 'int', 'float', 'str', or 'datetime'
+    value_type: str = "str"  # 'int', 'float', 'str', or 'datetime'
     test_value: float = 0
-    datetime_format: str = ''  # For datetime types, stores the strptime format
+    datetime_format: str = ""  # For datetime types, stores the strptime format
 
     def build(self):
         """Build the format specification string."""
-        if self.value_type == 'datetime':
+        if self.value_type == "datetime":
             return f'f"{self.prefix}{{variable:{self.datetime_format}}}{self.suffix}"'
         else:
             return build_format_spec(
@@ -76,7 +85,7 @@ class FormatSpec:
                 type_char=self.type_char,
                 sign=self.sign,
                 prefix=self.prefix,
-                suffix=self.suffix
+                suffix=self.suffix,
             )
 
     def as_tuple(self):
@@ -85,35 +94,35 @@ class FormatSpec:
 
 
 def build_format_spec(
-        align='',
-        fill='',
-        width=0,
-        comma=False,
-        underscore=False,
-        decimals=None,
-        type_char='',
-        sign='',
-        prefix='',
-        suffix='',
+    align="",
+    fill="",
+    width=0,
+    comma=False,
+    underscore=False,
+    decimals=None,
+    type_char="",
+    sign="",
+    prefix="",
+    suffix="",
 ):
     """Build a format specification string."""
-    fill = fill if fill != ' ' else ''
-    width_str = str(width) if width else ''
-    comma_str = ',' if comma else ''
-    underscore_str = '_' if underscore else ''
-    decimals_str = f'.{decimals}' if decimals is not None else ''
+    fill = fill if fill != " " else ""
+    width_str = str(width) if width else ""
+    comma_str = "," if comma else ""
+    underscore_str = "_" if underscore else ""
+    decimals_str = f".{decimals}" if decimals is not None else ""
 
     # Choose separator (underscore takes precedence over comma if both somehow set)
     separator_str = underscore_str or comma_str
 
     # Special case: integer with separator but no width should omit 'd'
-    if type_char == 'd' and (comma or underscore) and not width:
-        type_char = ''
+    if type_char == "d" and (comma or underscore) and not width:
+        type_char = ""
 
     if align:
-        spec = f'{fill}{align}{sign}{width_str}{separator_str}{decimals_str}{type_char}'
+        spec = f"{fill}{align}{sign}{width_str}{separator_str}{decimals_str}{type_char}"
     else:
-        spec = f'{sign}{fill}{width_str}{separator_str}{decimals_str}{type_char}'
+        spec = f"{sign}{fill}{width_str}{separator_str}{decimals_str}{type_char}"
 
     if spec:
         return f'f"{prefix}{{variable:{spec}}}{suffix}"'
@@ -128,7 +137,7 @@ def is_padding(text):
 
 def count_decimals(number_string):
     """Return number of decimals in given numeric string."""
-    return len(number_string.split('.')[1]) if '.' in number_string else 0
+    return len(number_string.split(".")[1]) if "." in number_string else 0
 
 
 def split_numeric_literals(s):
@@ -143,11 +152,10 @@ def split_numeric_literals(s):
         # Check if prefix/suffix look like padding
         left_pad = is_padding(prefix)
         right_pad = is_padding(suffix)
-        if (
-                (left_pad or right_pad)
-                and (left_pad != right_pad or prefix[0] == suffix[0])
+        if (left_pad or right_pad) and (
+            left_pad != right_pad or prefix[0] == suffix[0]
         ):
-            return NumberParts('', s, '')
+            return NumberParts("", s, "")
 
         return NumberParts(prefix, num, suffix)
 
@@ -163,15 +171,14 @@ def split_numeric_literals(s):
             prefix, num, suffix = match.groups()
             left_pad = is_padding(prefix)
             right_pad = is_padding(suffix)
-            if (
-                    (left_pad or right_pad)
-                    and (left_pad != right_pad or prefix[0] == suffix[0])
+            if (left_pad or right_pad) and (
+                left_pad != right_pad or prefix[0] == suffix[0]
             ):
-                return NumberParts('', s, '')
+                return NumberParts("", s, "")
 
             return NumberParts(prefix, num, suffix)
 
-    return NumberParts('', s, '')
+    return NumberParts("", s, "")
 
 
 def detect_padding(s, pad_chars=PAD_CHARS):
@@ -183,7 +190,7 @@ def detect_padding(s, pad_chars=PAD_CHARS):
         if (left_pad or right_pad) and core:
             return core, left_pad, right_pad, char
 
-    return s, '', '', ' '
+    return s, "", "", " "
 
 
 # Datetime detection functions (from strptime.py)
@@ -204,72 +211,78 @@ def is_single_numeric_datetime_format(datetime_format):
 def has_datetime_structure(s):
     """Check if string has structure that suggests datetime (spaces, dashes, colons, etc)."""
     # Look for separators that commonly appear in datetime strings
-    datetime_separators = {' ', '-', '/', ':', 'T', '+'}
+    datetime_separators = {" ", "-", "/", ":", "T", "+"}
     return any(sep in s for sep in datetime_separators)
 
 
-def parse_number_to_spec(s, prefix='', suffix='', align='', fill='', width=0):
+def parse_number_to_spec(s, prefix="", suffix="", align="", fill="", width=0):
     """Parse a string as a number and return FormatSpec objects."""
 
     # Hex format with 0x prefix
     if HEX_RE.fullmatch(s):
-        value = int(s.removeprefix('0x'), 16)
-        is_padded = s.startswith('0x0')
-        return [FormatSpec(
-            fill="0" if is_padded else "",
-            width=len(s) if is_padded else 0,
-            type_char='x',
-            sign='#',
-            prefix=prefix,
-            suffix=suffix,
-            value_type='int',
-            test_value=value
-        )]
+        value = int(s.removeprefix("0x"), 16)
+        is_padded = s.startswith("0x0")
+        return [
+            FormatSpec(
+                fill="0" if is_padded else "",
+                width=len(s) if is_padded else 0,
+                type_char="x",
+                sign="#",
+                prefix=prefix,
+                suffix=suffix,
+                value_type="int",
+                test_value=value,
+            )
+        ]
 
     # Unprefixed hex format (contains a-f or A-F)
     if UNPREFIXED_HEX_RE.fullmatch(s):
         value = int(s, 16)
 
         # Choose format based on what's present (uppercase takes precedence if both)
-        hex_char = 'X' if s.isupper() else 'x'
+        hex_char = "X" if s.isupper() else "x"
 
         # Check for zero padding
-        is_padded = len(s) > 1 and s[0] == '0'
+        is_padded = len(s) > 1 and s[0] == "0"
 
-        return [FormatSpec(
-            fill="0" if is_padded else "",
-            width=len(s) if is_padded else 0,
-            type_char=hex_char,
-            prefix=prefix,
-            suffix=suffix,
-            value_type='int',
-            test_value=value
-        )]
+        return [
+            FormatSpec(
+                fill="0" if is_padded else "",
+                width=len(s) if is_padded else 0,
+                type_char=hex_char,
+                prefix=prefix,
+                suffix=suffix,
+                value_type="int",
+                test_value=value,
+            )
+        ]
 
     # Percentage
     if PERCENT_RE.fullmatch(s):
-        num = s.removesuffix('%')
+        num = s.removesuffix("%")
         value = float(num) / 100
         decimals = count_decimals(num)
-        has_sign = num.startswith('+')  # Only + triggers sign format, not -
-        return [FormatSpec(
-            align=align,
-            fill=fill,
-            width=width,
-            sign='+' if has_sign else '',
-            decimals=decimals,
-            type_char='%',
-            prefix=prefix,
-            suffix=suffix,
-            value_type='float',
-            test_value=value
-        )]
+        has_sign = num.startswith("+")  # Only + triggers sign format, not -
+        return [
+            FormatSpec(
+                align=align,
+                fill=fill,
+                width=width,
+                sign="+" if has_sign else "",
+                decimals=decimals,
+                type_char="%",
+                prefix=prefix,
+                suffix=suffix,
+                value_type="float",
+                test_value=value,
+            )
+        ]
 
-    if ZERO_PADDED_RE.fullmatch(s.removeprefix('+')):
+    if ZERO_PADDED_RE.fullmatch(s.removeprefix("+")):
         # Zero-padded number (possibly with sign)
         width_val = len(s)  # Include the sign in the width
         decimals = count_decimals(s)
-        has_sign = s.startswith('+')
+        has_sign = s.startswith("+")
         value = float(s) if decimals else int(s)
 
         results = []
@@ -277,12 +290,12 @@ def parse_number_to_spec(s, prefix='', suffix='', align='', fill='', width=0):
             spec = FormatSpec(
                 fill="0",
                 width=width_val,
-                type_char='d',
-                sign='+' if has_sign else '',
+                type_char="d",
+                sign="+" if has_sign else "",
                 prefix=prefix,
                 suffix=suffix,
-                value_type='int',
-                test_value=abs(value)
+                value_type="int",
+                test_value=abs(value),
             )
             results.append(spec)
 
@@ -290,30 +303,30 @@ def parse_number_to_spec(s, prefix='', suffix='', align='', fill='', width=0):
             fill="0",
             width=width_val,
             decimals=decimals,
-            type_char='f',
-            sign='+' if has_sign else '',
+            type_char="f",
+            sign="+" if has_sign else "",
             prefix=prefix,
             suffix=suffix,
-            value_type='float',
-            test_value=abs(float(value))
+            value_type="float",
+            test_value=abs(float(value)),
         )
         results.append(spec)
         return results
 
     # Regular number (check for separators)
-    clean = s.replace(',', '').replace('_', '')
+    clean = s.replace(",", "").replace("_", "")
     if NUMBER_RE.fullmatch(clean):
         has_comma = THOUSANDS_RE.fullmatch(s)
         has_underscore = UNDERSCORE_RE.fullmatch(s)
         decimals = count_decimals(clean)
-        has_sign = s.startswith('+')
-        sign = '+' if has_sign else ''
+        has_sign = s.startswith("+")
+        sign = "+" if has_sign else ""
 
         # Handle trailing decimal point with no digits after it
-        has_trailing_decimal = '.' in clean and decimals == 0
+        has_trailing_decimal = "." in clean and decimals == 0
         if has_trailing_decimal:
             # Strip trailing decimal point for integer conversion
-            clean_for_int = clean.rstrip('.')
+            clean_for_int = clean.rstrip(".")
             value = int(clean_for_int) if clean_for_int else 0
             float_value = float(clean)
         else:
@@ -321,7 +334,9 @@ def parse_number_to_spec(s, prefix='', suffix='', align='', fill='', width=0):
             float_value = float(clean)
 
         results = []
-        if not decimals and (align or has_comma or has_underscore or sign or fill.strip()):
+        if not decimals and (
+            align or has_comma or has_underscore or sign or fill.strip()
+        ):
             # Integer format
             spec = FormatSpec(
                 align=align,
@@ -329,12 +344,12 @@ def parse_number_to_spec(s, prefix='', suffix='', align='', fill='', width=0):
                 width=width,
                 comma=has_comma,
                 underscore=has_underscore,
-                type_char='d',
+                type_char="d",
                 sign=sign,
                 prefix=prefix,
                 suffix=suffix,
-                value_type='int',
-                test_value=abs(int(value))
+                value_type="int",
+                test_value=abs(int(value)),
             )
             results.append(spec)
 
@@ -348,12 +363,12 @@ def parse_number_to_spec(s, prefix='', suffix='', align='', fill='', width=0):
                 comma=has_comma,
                 underscore=has_underscore,
                 decimals=decimals,
-                type_char='f',
+                type_char="f",
                 sign=sign,
                 prefix=prefix,
                 suffix=suffix,
-                value_type='float',
-                test_value=abs(float_value)
+                value_type="float",
+                test_value=abs(float_value),
             )
             if not decimals and (has_comma or has_underscore):
                 results.insert(0, spec)
@@ -370,17 +385,32 @@ def split_datetime_literals(s):
     # Look for patterns that commonly appear in datetimes
     datetime_patterns = [
         # ISO-like dates
-        re.compile(r'(.*?)(\d{4}-\d{2}-\d{2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?(?:\s*[AP]M)?)(.*)', re.IGNORECASE),
+        re.compile(
+            r"(.*?)(\d{4}-\d{2}-\d{2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?(?:\s*[AP]M)?)(.*)",
+            re.IGNORECASE,
+        ),
         # US dates
-        re.compile(r'(.*?)(\d{1,2}/\d{1,2}/\d{2,4}(?:\s+\d{1,2}:\d{2}(?::\d{2})?\s*[AP]M?)?)(.*)', re.IGNORECASE),
+        re.compile(
+            r"(.*?)(\d{1,2}/\d{1,2}/\d{2,4}(?:\s+\d{1,2}:\d{2}(?::\d{2})?\s*[AP]M?)?)(.*)",
+            re.IGNORECASE,
+        ),
         # Times
-        re.compile(r'(.*?)(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)(.*)', re.IGNORECASE),
+        re.compile(r"(.*?)(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)(.*)", re.IGNORECASE),
         # Month names with dates/years
-        re.compile(r'(.*?)(\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:,?\s+\d{4})?(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?(?:\s*[AP]M)?)(.*)', re.IGNORECASE),
+        re.compile(
+            r"(.*?)(\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:,?\s+\d{4})?(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?(?:\s*[AP]M)?)(.*)",
+            re.IGNORECASE,
+        ),
         # Weekday names with dates
-        re.compile(r'(.*?)(\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:\s+\d{4})?(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?(?:\s*[AP]M)?)(.*)', re.IGNORECASE),
+        re.compile(
+            r"(.*?)(\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:\s+\d{4})?(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?(?:\s*[AP]M)?)(.*)",
+            re.IGNORECASE,
+        ),
         # Just month or weekday names
-        re.compile(r'(.*?)(\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b)(.*)', re.IGNORECASE),
+        re.compile(
+            r"(.*?)(\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b)(.*)",
+            re.IGNORECASE,
+        ),
     ]
 
     for pattern in datetime_patterns:
@@ -400,38 +430,29 @@ def analyze_number_format(s):
 
     # Try datetime detection on full string first
     datetime_format = detect_datetime_format(s)
-    datetime_prefix = ''
-    datetime_suffix = ''
+    datetime_prefix = ""
+    datetime_suffix = ""
     datetime_part = s
 
     # If full string detection failed, try to find datetime parts within literals
     if not datetime_format:
         prefix, datetime_part, suffix, datetime_format = split_datetime_literals(s)
         if datetime_format:
-            datetime_prefix = prefix or ''
-            datetime_suffix = suffix or ''
+            datetime_prefix = prefix or ""
+            datetime_suffix = suffix or ""
 
     if datetime_format:
-        # Determine test value for datetime
-        test_dt = datetime.strptime(datetime_part, datetime_format)
-
         spec = FormatSpec(
-            value_type='datetime',
+            value_type="datetime",
             datetime_format=datetime_format,
             prefix=datetime_prefix,
             suffix=datetime_suffix,
             test_value=0,  # Not used for datetime
         )
 
-        # Check if this is a single numeric component
+        # Single numeric components (like %d) are ranked lower than multi-part formats
         is_single_numeric = is_single_numeric_datetime_format(datetime_format)
-
-        if is_single_numeric:
-            # Single numeric datetime formats get lower priority
-            datetime_results = [spec.as_tuple()]
-        else:
-            # Multi-part datetime formats get higher priority
-            datetime_results = [spec.as_tuple()]
+        datetime_results = [spec.as_tuple()]
     else:
         datetime_results = []
         is_single_numeric = False
@@ -445,12 +466,7 @@ def analyze_number_format(s):
         numeric_results = parse_number_to_spec(number_part, prefix, suffix)
 
         # Always add string version
-        spec = FormatSpec(
-            prefix=prefix,
-            suffix=suffix,
-            value_type='str',
-            test_value=0
-        )
+        spec = FormatSpec(prefix=prefix, suffix=suffix, value_type="str", test_value=0)
         numeric_results.append(spec)
         numeric_results = [spec.as_tuple() for spec in numeric_results]
     else:
@@ -460,38 +476,35 @@ def analyze_number_format(s):
         # Determine alignment and width
         if left_pad and right_pad:
             if len(left_pad) == len(right_pad):
-                align = '^'  # True center alignment - equal padding on both sides
+                align = "^"  # True center alignment - equal padding on both sides
             else:
                 # Unequal padding - treat as literals, not alignment
-                spec = FormatSpec(
-                    prefix=left_pad,
-                    suffix=right_pad,
-                    value_type='str'
-                )
+                spec = FormatSpec(prefix=left_pad, suffix=right_pad, value_type="str")
                 return [spec.as_tuple()]
         elif left_pad:
-            align = '>'
+            align = ">"
         elif right_pad:
-            align = '<'
+            align = "<"
         else:
-            align = ''
+            align = ""
 
         width = len(s) if (left_pad or right_pad) else 0
 
         # Parse the core number
         if left_pad or right_pad:
-            numeric_results = parse_number_to_spec(core, align=align, fill=fill_char, width=width)
+            numeric_results = parse_number_to_spec(
+                core, align=align, fill=fill_char, width=width
+            )
 
             # Add string format (always add when we have padding)
             spec = FormatSpec(
-                align=align,
-                fill=fill_char,
-                width=width,
-                value_type='str'
+                align=align, fill=fill_char, width=width, value_type="str"
             )
             numeric_results.append(spec)
         else:
-            numeric_results = parse_number_to_spec(core, align=align, fill=fill_char, width=width)
+            numeric_results = parse_number_to_spec(
+                core, align=align, fill=fill_char, width=width
+            )
 
         numeric_results = [spec.as_tuple() for spec in numeric_results]
 
@@ -524,14 +537,16 @@ def analyze_number_format(s):
 
 def get_test_value(input_str, type_name):
     """Determine appropriate test value for validation."""
-    if type_name == 'datetime':
+    if type_name == "datetime":
         # Try to parse the original datetime
         datetime_format = detect_datetime_format(input_str)
         if datetime_format:
             return datetime.strptime(input_str, datetime_format)
 
         # If full string parsing failed, try to extract datetime part from literals
-        prefix, datetime_part, suffix, datetime_format = split_datetime_literals(input_str)
+        prefix, datetime_part, suffix, datetime_format = split_datetime_literals(
+            input_str
+        )
         if datetime_format:
             return datetime.strptime(datetime_part, datetime_format)
 
@@ -548,17 +563,17 @@ def get_test_value(input_str, type_name):
     if core != input_str:
         input_str = core
 
-    if type_name == 'str':
+    if type_name == "str":
         return input_str
 
-    elif type_name == 'int':
+    elif type_name == "int":
         # Parse as integer
-        clean = input_str.replace(',', '').replace('_', '').removeprefix('+')
-        if clean and clean.removeprefix('-').isdigit():
+        clean = input_str.replace(",", "").replace("_", "").removeprefix("+")
+        if clean and clean.removeprefix("-").isdigit():
             return int(clean)
         # Try for hex with 0x prefix
         if HEX_RE.fullmatch(input_str):
-            return int(input_str.removeprefix('0x'), 16)
+            return int(input_str.removeprefix("0x"), 16)
         # Try for unprefixed hex
         if UNPREFIXED_HEX_RE.fullmatch(input_str):
             return int(input_str, 16)
@@ -566,25 +581,25 @@ def get_test_value(input_str, type_name):
 
     else:  # float
         # Parse as float
-        clean = input_str.replace(',', '').replace('_', '').removeprefix('+')
+        clean = input_str.replace(",", "").replace("_", "").removeprefix("+")
         if PERCENT_RE.fullmatch(input_str):
-            return float(clean.removesuffix('%')) / 100
+            return float(clean.removesuffix("%")) / 100
 
         if clean and NUMBER_RE.fullmatch(clean):
             return float(clean)
         return 0.0
 
 
-def main():
-    """Main entry point for the CLI tool."""
-    if len(sys.argv) > 1:
-        input_str = sys.argv[1]
-    else:
-        print("Enter a formatted string (or 'quit' to exit):")
-        input_str = input()
-        if input_str.lower() == 'quit':
-            return
+def prompt_for_string():
+    """Ask for an example of formatted output and return it."""
+    print(
+        f"{F_BOLD}Paste an example of formatted output (or 'quit' to exit).{NO_FORMAT}"
+    )
+    return input(f"{F_BOLD}> {NO_FORMAT}")
 
+
+def report(input_str):
+    """Print every format spec found for the given string, if any."""
     print(f"\nInput: '{input_str}'")
     print("-" * 40)
 
@@ -592,24 +607,52 @@ def main():
 
     if not results:
         print("No format specifications found")
-        return
+        return False
 
-    # Display unique results
     seen = set()
     for type_name, format_spec in results:
+        if (type_name, format_spec) in seen:
+            continue
         seen.add((type_name, format_spec))
 
-        # Get test value and validate
         test_value = get_test_value(input_str, type_name)
 
         print(f"{type_name:8} → {format_spec}")
         print(f"           (e.g., variable = {test_value!r})")
         print()
 
+    return True
+
+
+def main():
+    """Main entry point for the CLI tool."""
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print(__doc__.strip())
+        return
+
+    args = sys.argv[1:]
+    if len(args) > 1:
+        sys.exit(
+            "Only one string can be analyzed at a time. "
+            "Quote the string if it contains spaces."
+        )
+
+    if args:
+        if not report(args[0]):
+            sys.exit(1)
+        return
+
+    while True:
+        try:
+            input_str = prompt_for_string()
+        except EOFError:
+            print()
+            return
+        if input_str.lower() == "quit":
+            return
+        report(input_str)
+        print("\n" + "=" * 40)
+
 
 if __name__ == "__main__":
-    while True:
-        main()
-        if len(sys.argv) > 1:
-            break
-        print("\n" + "=" * 40)
+    main()

@@ -7,30 +7,36 @@ class TestGetTestValue:
     """Test the get_test_value function."""
 
     # ===== String Type Tests =====
-    @pytest.mark.parametrize("input_str,expected", [
-        ("123", "123"),
-        ("$123", "123"),
-        ("123km", "123"),
-        ("  123  ", "123"),
-        ("hello", "hello"),
-    ])
+    @pytest.mark.parametrize(
+        "input_str,expected",
+        [
+            ("123", "123"),
+            ("$123", "123"),
+            ("123km", "123"),
+            ("  123  ", "123"),
+            ("hello", "hello"),
+        ],
+    )
     def test_get_test_value_str(self, input_str, expected):
         assert get_test_value(input_str, "str") == expected
 
     # ===== Integer Type Tests =====
-    @pytest.mark.parametrize("input_str,expected", [
-        ("123", 123),
-        ("-123", -123),
-        ("$123", 123),
-        ("1,234", 1234),
-        ("1_234", 1234),
-        ("1_000_000", 1000000),
-        ("$1_234", 1234),
-        ("0xff", 255),
-        ("ff", 255),
-        ("FF", 255),
-        ("0034", 34),
-    ])
+    @pytest.mark.parametrize(
+        "input_str,expected",
+        [
+            ("123", 123),
+            ("-123", -123),
+            ("$123", 123),
+            ("1,234", 1234),
+            ("1_234", 1234),
+            ("1_000_000", 1000000),
+            ("$1_234", 1234),
+            ("0xff", 255),
+            ("ff", 255),
+            ("FF", 255),
+            ("0034", 34),
+        ],
+    )
     def test_get_test_value_int(self, input_str, expected):
         assert get_test_value(input_str, "int") == expected
 
@@ -103,6 +109,7 @@ class TestGetTestValueDatetime:
 
     def test_get_test_value_datetime_iso_date(self):
         from datetime import datetime
+
         result = get_test_value("2030-01-24", "datetime")
         assert isinstance(result, datetime)
         assert result.year == 2030
@@ -111,6 +118,7 @@ class TestGetTestValueDatetime:
 
     def test_get_test_value_datetime_us_date(self):
         from datetime import datetime
+
         result = get_test_value("01/24/2030", "datetime")
         assert isinstance(result, datetime)
         assert result.year == 2030
@@ -119,6 +127,7 @@ class TestGetTestValueDatetime:
 
     def test_get_test_value_datetime_time(self):
         from datetime import datetime
+
         result = get_test_value("05:45", "datetime")
         assert isinstance(result, datetime)
         assert result.hour == 5
@@ -126,6 +135,7 @@ class TestGetTestValueDatetime:
 
     def test_get_test_value_datetime_full(self):
         from datetime import datetime
+
         result = get_test_value("2030-01-24 05:45:13", "datetime")
         assert isinstance(result, datetime)
         assert result.year == 2030
@@ -137,6 +147,7 @@ class TestGetTestValueDatetime:
 
     def test_get_test_value_datetime_month_name(self):
         from datetime import datetime
+
         result = get_test_value("Jan 24 2030", "datetime")
         assert isinstance(result, datetime)
         assert result.year == 2030
@@ -145,12 +156,14 @@ class TestGetTestValueDatetime:
 
     def test_get_test_value_datetime_weekday(self):
         from datetime import datetime
+
         result = get_test_value("Thursday", "datetime")
         assert isinstance(result, datetime)
         # Should return some valid datetime
 
     def test_get_test_value_datetime_invalid(self):
         from datetime import datetime
+
         result = get_test_value("not-a-date", "datetime")
         assert isinstance(result, datetime)
         # Should return default datetime when parsing fails
@@ -158,6 +171,7 @@ class TestGetTestValueDatetime:
 
     def test_get_test_value_datetime_with_literals(self):
         from datetime import datetime
+
         result = get_test_value("Date: 2030-01-24", "datetime")
         assert isinstance(result, datetime)
         assert result.year == 2030

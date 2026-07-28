@@ -1,20 +1,20 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.26.1"]
 build-backend = "hatchling.build"
 
 [project]
 name = "fguess"
-dynamic = ["version"]
+version = "0.0.1"
 description = 'f-string format spec guesser'
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
-keywords = []
+keywords = ["f-string", "format", "format-spec", "formatting", "cli"]
 authors = [
   { name = "Trey Hunner" },
 ]
 classifiers = [
-  "Development Status :: 2 - Pre-Alpha",
+  "Development Status :: 3 - Alpha",
   "Programming Language :: Python",
   "Programming Language :: Python :: 3.9",
   "Programming Language :: Python :: 3.10",
@@ -37,47 +37,46 @@ Source = "https://github.com/treyhunner/fguess"
 [project.scripts]
 fguess = "fguess:main"
 
-[tool.hatch.version]
-path = "fguess.py"
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=5.0.0",
+    "ruff>=0.14.0",
+]
 
 [tool.hatch.build.targets.wheel]
-packages = ["fguess.py"]
+only-include = ["fguess.py"]
 
-[tool.hatch.envs.default]
-dependencies = [
-  "coverage[toml]>=6.5",
+[tool.hatch.build.targets.sdist]
+only-include = ["fguess.py", "tests", "README.md", "LICENSE.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py39"
+
+[tool.ruff.lint]
+select = [
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # pyflakes
+    "I",      # isort
+    "UP",     # pyupgrade
+    "B",      # flake8-bugbear
+    "C4",     # flake8-comprehensions
 ]
-[tool.hatch.envs.default.scripts]
-test = "pytest {args:tests}"
-test-cov = "coverage run -m pytest {args:tests}"
-cov-report = ["- coverage combine", "coverage report", "coverage xml"]
-cov-html = "coverage html"
-cov = [
-  "test-cov",
-  "cov-report",
-  "cov-html",
+ignore = [
+    "E501",   # line too long (handled by formatter)
 ]
 
-[tool.hatch.envs.lint]
-dependencies = [
-  "ruff",
-]
-[tool.hatch.envs.lint.scripts]
-check = ["ruff check {args:.}", "ruff format --check {args:.}"]
-fmt = "ruff format {args:.}"
-
-[[tool.hatch.envs.all.matrix]]
-python = ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
 
 [tool.coverage.run]
-source_pkgs = ["fguess", "tests"]
+source = ["fguess", "tests"]
 branch = true
-parallel = true
-omit = []
-
-[tool.coverage.paths]
-fguess = ["fguess"]
-tests = ["tests"]
 
 [tool.coverage.report]
 exclude_lines = [
